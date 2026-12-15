@@ -12,6 +12,7 @@ use Spryker\Zed\Discount\DiscountConfig;
 use Symfony\Component\Validator\Constraints\DateTime;
 use Symfony\Component\Validator\Constraints\GreaterThan;
 use Symfony\Component\Validator\Constraints\LessThan;
+use Symfony\Component\Validator\Constraints\Sequentially;
 
 class DiscountConfiguratorPeriodConstraintProvider implements DiscountConfiguratorConstraintProviderInterface
 {
@@ -36,21 +37,25 @@ class DiscountConfiguratorPeriodConstraintProvider implements DiscountConfigurat
     {
         return [
             DiscountGeneralTransfer::VALID_FROM => [
-                new DateTime(),
-                new LessThan([
-                    'value' => $this->discountConfig->getMaxAllowedDatetime(),
-                    'message' => static::ERROR_MESSAGE_MAX_ALLOWED_DATE,
+                new Sequentially([
+                    new DateTime(),
+                    new LessThan([
+                        'value' => $this->discountConfig->getMaxAllowedDatetime(),
+                        'message' => static::ERROR_MESSAGE_MAX_ALLOWED_DATE,
+                    ]),
                 ]),
             ],
             DiscountGeneralTransfer::VALID_TO => [
-                new DateTime(),
-                new GreaterThan([
-                    'propertyPath' => DiscountGeneralTransfer::VALID_FROM,
-                    'message' => static::ERROR_MESSAGE,
-                ]),
-                new LessThan([
-                    'value' => $this->discountConfig->getMaxAllowedDatetime(),
-                    'message' => static::ERROR_MESSAGE_MAX_ALLOWED_DATE,
+                new Sequentially([
+                    new DateTime(),
+                    new GreaterThan([
+                        'propertyPath' => DiscountGeneralTransfer::VALID_FROM,
+                        'message' => static::ERROR_MESSAGE,
+                    ]),
+                    new LessThan([
+                        'value' => $this->discountConfig->getMaxAllowedDatetime(),
+                        'message' => static::ERROR_MESSAGE_MAX_ALLOWED_DATE,
+                    ]),
                 ]),
             ],
         ];

@@ -15,14 +15,19 @@ post:
         - NotNull: ~
         - Type: { type: bool }
     validFrom:
-        - NotBlank: ~
-        - DateTime: { format: 'Y-m-d H:i:s' }
-        - LessThan: { value: '2038-01-19 03:14:07' }
+        - Sequentially:
+              constraints:
+                  - NotBlank: ~
+                  - DateTime: { format: 'Y-m-d H:i:s' }
+                  - LessThan: { value: '2038-01-19 03:14:07' }
     validTo:
-        - NotBlank: ~
-        - DateTime: { format: 'Y-m-d H:i:s' }
-        - GreaterThan: { propertyPath: 'validFrom', message: 'The discount cannot end before the starting date.' }
-        - LessThan: { value: '2038-01-19 03:14:07' }
+        - Sequentially:
+              constraints:
+                  - NotBlank: ~
+                  - DateTime: { format: 'Y-m-d H:i:s' }
+                  - GreaterThan:
+                        { propertyPath: 'validFrom', message: 'The discount cannot end before the starting date.' }
+                  - LessThan: { value: '2038-01-19 03:14:07' }
     priority:
         - Spryker\Glue\Discount\Api\Backend\Validator\Constraint\DiscountConfiguredRange: { range: priority }
     stores:
@@ -86,10 +91,18 @@ patch:
         - Optional: { constraints: [{ Type: { type: bool } }] }
     validFrom:
         - Optional:
-              { constraints: [{ DateTime: { format: 'Y-m-d H:i:s' } }, { LessThan: { value: '2038-01-19 03:14:07' } }] }
+              constraints:
+                  - Sequentially:
+                        constraints:
+                            - DateTime: { format: 'Y-m-d H:i:s' }
+                            - LessThan: { value: '2038-01-19 03:14:07' }
     validTo:
         - Optional:
-              { constraints: [{ DateTime: { format: 'Y-m-d H:i:s' } }, { LessThan: { value: '2038-01-19 03:14:07' } }] }
+              constraints:
+                  - Sequentially:
+                        constraints:
+                            - DateTime: { format: 'Y-m-d H:i:s' }
+                            - LessThan: { value: '2038-01-19 03:14:07' }
     priority:
         - Optional:
               {

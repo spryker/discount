@@ -236,7 +236,7 @@ class UpdateDiscountWithValidationTest extends Unit
 
         // Assert
         $this->assertFalse($discountConfiguratorResponseTransfer->getIsSuccessful());
-        $this->assertCount(4, $discountConfiguratorResponseTransfer->getMessages());
+        $this->assertCount(2, $discountConfiguratorResponseTransfer->getMessages());
     }
 
     public function testWillValidateDatePeriod(): void

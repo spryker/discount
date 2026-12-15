@@ -76,6 +76,6 @@
         }
     },
     "conflict": {
-        "spryker/api-platform": "<1.51.0"
+        "spryker/api-platform": "<1.61.0"
     }
 }
