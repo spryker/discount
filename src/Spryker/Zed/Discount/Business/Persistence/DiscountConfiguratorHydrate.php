@@ -12,6 +12,7 @@ use Generated\Shared\Transfer\DiscountConditionTransfer;
 use Generated\Shared\Transfer\DiscountConfiguratorTransfer;
 use Generated\Shared\Transfer\DiscountGeneralTransfer;
 use Generated\Shared\Transfer\DiscountVoucherTransfer;
+use Orm\Zed\Discount\Persistence\Map\SpyDiscountTableMap;
 use Orm\Zed\Discount\Persistence\SpyDiscount;
 use Spryker\Shared\Discount\DiscountConstants;
 use Spryker\Zed\Discount\Persistence\DiscountQueryContainerInterface;
@@ -70,10 +71,8 @@ class DiscountConfiguratorHydrate implements DiscountConfiguratorHydrateInterfac
      */
     public function getByIdDiscount($idDiscount)
     {
-        $discountEntity = $this->discountQueryContainer
-            ->queryDiscountWithStoresByFkDiscount($idDiscount)
-            ->find()
-            ->getFirst();
+        /** @var \Orm\Zed\Discount\Persistence\SpyDiscount $discountEntity */
+        $discountEntity = $this->findDiscountEntity($idDiscount);
 
         $discountConfigurator = $this->createDiscountConfiguratorTransfer();
 
@@ -192,16 +191,23 @@ class DiscountConfiguratorHydrate implements DiscountConfiguratorHydrateInterfac
 
     public function findByIdDiscount(int $idDiscount): ?DiscountConfiguratorTransfer
     {
-        $discountEntity = $this->discountQueryContainer
-            ->queryDiscountWithStoresByFkDiscount($idDiscount)
-            ->find()
-            ->getFirst();
+        $discountEntity = $this->findDiscountEntity($idDiscount);
 
         if ($discountEntity === null) {
             return $discountEntity;
         }
 
         return $this->hydrateDiscountConfigurator($discountEntity);
+    }
+
+    protected function findDiscountEntity(int $idDiscount): ?SpyDiscount
+    {
+        SpyDiscountTableMap::removeInstanceFromPool($idDiscount);
+
+        return $this->discountQueryContainer
+            ->queryDiscountWithStoresByFkDiscount($idDiscount)
+            ->find()
+            ->getFirst();
     }
 
     protected function hydrateDiscountConfigurator(SpyDiscount $discountEntity): DiscountConfiguratorTransfer

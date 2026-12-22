@@ -7,13 +7,16 @@
 
 namespace SprykerTest\Zed\Discount\Business\Facade;
 
+use ArrayObject;
 use Codeception\Test\Unit;
 use DateTime;
+use Generated\Shared\Transfer\DiscountConfiguratorTransfer;
 use Generated\Shared\Transfer\MoneyValueTransfer;
 use Generated\Shared\Transfer\StoreTransfer;
 use Orm\Zed\Discount\Persistence\SpyDiscountQuery;
 use Orm\Zed\Discount\Persistence\SpyDiscountStore;
 use Spryker\Zed\Discount\DiscountDependencyProvider;
+use SprykerTest\Shared\Propel\Helper\InstancePoolingHelperTrait;
 
 /**
  * Auto-generated group annotations
@@ -28,6 +31,14 @@ use Spryker\Zed\Discount\DiscountDependencyProvider;
  */
 class UpdateDiscountWithValidationTest extends Unit
 {
+    use InstancePoolingHelperTrait;
+
+    protected const string STORE_NAME_DE = 'DE';
+
+    protected const string CURRENCY_CODE_EUR = 'EUR';
+
+    protected const string CURRENCY_CODE_CHF = 'CHF';
+
     /**
      * @uses \Spryker\Zed\Discount\Persistence\Propel\Mapper\DiscountMapper::DATE_TIME_FORMAT
      *
@@ -292,5 +303,121 @@ class UpdateDiscountWithValidationTest extends Unit
         return array_map(function (SpyDiscountStore $discountStoreEntity) {
             return $discountStoreEntity->getFkStore();
         }, $discountStoreEntityCollection);
+    }
+
+    /**
+     * @dataProvider updateFacadeMethodDataProvider
+     */
+    public function testGivenInstancePoolingWhenAnAmountIsAddedToAReadDiscountThenTheNextReadHasAllAmounts(string $updateFacadeMethod): void
+    {
+        // Arrange
+        $isInstancePoolingEnabled = $this->enableInstancePooling();
+        $idDiscount = $this->haveFixedAmountDiscount([static::CURRENCY_CODE_EUR]);
+        $discountConfiguratorTransfer = $this->tester->getFacade()->findHydratedDiscountConfiguratorByIdDiscount($idDiscount);
+        $discountConfiguratorTransfer->getDiscountCalculatorOrFail()->addMoneyValue($this->createMoneyValue(static::CURRENCY_CODE_CHF));
+
+        try {
+            // Act
+            $this->tester->getFacade()->{$updateFacadeMethod}($discountConfiguratorTransfer);
+            $discountConfiguratorTransfer = $this->tester->getFacade()->findHydratedDiscountConfiguratorByIdDiscount($idDiscount);
+        } finally {
+            if ($isInstancePoolingEnabled) {
+                $this->disableInstancePooling();
+            }
+        }
+
+        // Assert
+        $this->assertEqualsCanonicalizing([static::CURRENCY_CODE_CHF, static::CURRENCY_CODE_EUR], $this->getCurrencyCodes($discountConfiguratorTransfer));
+    }
+
+    public function testGivenInstancePoolingWhenAnAmountIsRemovedFromAReadDiscountThenTheNextReadHasNoRemovedAmount(): void
+    {
+        // Arrange
+        $isInstancePoolingEnabled = $this->enableInstancePooling();
+        $idDiscount = $this->haveFixedAmountDiscount([static::CURRENCY_CODE_EUR, static::CURRENCY_CODE_CHF]);
+        $discountConfiguratorTransfer = $this->tester->getFacade()->findHydratedDiscountConfiguratorByIdDiscount($idDiscount);
+        $this->removeMoneyValuesExceptCurrency($discountConfiguratorTransfer, static::CURRENCY_CODE_EUR);
+
+        try {
+            // Act
+            $this->tester->getFacade()->updateDiscountWithValidation($discountConfiguratorTransfer);
+            $discountConfiguratorTransfer = $this->tester->getFacade()->findHydratedDiscountConfiguratorByIdDiscount($idDiscount);
+        } finally {
+            if ($isInstancePoolingEnabled) {
+                $this->disableInstancePooling();
+            }
+        }
+
+        // Assert
+        $this->assertSame([static::CURRENCY_CODE_EUR], $this->getCurrencyCodes($discountConfiguratorTransfer));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function updateFacadeMethodDataProvider(): array
+    {
+        return [
+            'update with validation' => ['updateDiscountWithValidation'],
+            'update without validation' => ['updateDiscount'],
+        ];
+    }
+
+    /**
+     * @param array<string> $currencyCodes
+     */
+    protected function haveFixedAmountDiscount(array $currencyCodes): int
+    {
+        $idStore = $this->tester->haveStore([StoreTransfer::NAME => static::STORE_NAME_DE])->getIdStoreOrFail();
+        $discountConfiguratorTransfer = $this->tester->createDiscountConfiguratorTransfer([$idStore]);
+
+        foreach ($currencyCodes as $currencyCode) {
+            $discountConfiguratorTransfer->getDiscountCalculatorOrFail()->addMoneyValue($this->createMoneyValue($currencyCode));
+        }
+
+        return $this->tester->getFacade()->createDiscount($discountConfiguratorTransfer)
+            ->getDiscountConfiguratorOrFail()
+            ->getDiscountGeneralOrFail()
+            ->getIdDiscountOrFail();
+    }
+
+    protected function createMoneyValue(string $currencyCode): MoneyValueTransfer
+    {
+        $currencyTransfer = $this->tester->getLocator()->currency()->facade()->fromIsoCode($currencyCode);
+
+        return (new MoneyValueTransfer())
+            ->setCurrency($currencyTransfer)
+            ->setFkCurrency($currencyTransfer->getIdCurrencyOrFail())
+            ->setGrossAmount(500)
+            ->setNetAmount(500);
+    }
+
+    protected function removeMoneyValuesExceptCurrency(DiscountConfiguratorTransfer $discountConfiguratorTransfer, string $currencyCode): void
+    {
+        $discountCalculatorTransfer = $discountConfiguratorTransfer->getDiscountCalculatorOrFail();
+        $moneyValueTransfers = new ArrayObject();
+
+        foreach ($discountCalculatorTransfer->getMoneyValueCollection() as $moneyValueTransfer) {
+            if ($moneyValueTransfer->getCurrencyOrFail()->getCode() === $currencyCode) {
+                $moneyValueTransfers->append($moneyValueTransfer);
+            }
+        }
+
+        $discountCalculatorTransfer->setMoneyValueCollection($moneyValueTransfers);
+    }
+
+    /**
+     * @return array<string>
+     */
+    protected function getCurrencyCodes(?DiscountConfiguratorTransfer $discountConfiguratorTransfer): array
+    {
+        $this->assertNotNull($discountConfiguratorTransfer);
+        $currencyCodes = [];
+
+        foreach ($discountConfiguratorTransfer->getDiscountCalculatorOrFail()->getMoneyValueCollection() as $moneyValueTransfer) {
+            $currencyCodes[] = $moneyValueTransfer->getCurrencyOrFail()->getCodeOrFail();
+        }
+
+        return $currencyCodes;
     }
 }
